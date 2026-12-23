@@ -1,0 +1,7 @@
+{
+  "name": "kino_host",
+  "description": "kino: play video from Firefox",
+  "path": "@HOST_PATH@",
+  "type": "stdio",
+  "allowed_extensions": ["kino@minison434.github.io"]
+}

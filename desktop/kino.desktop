@@ -1,0 +1,12 @@
+[Desktop Entry]
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+Type=Application
+Name=Kino
+Name[ru]=Кино
+Comment=Video by link and YouTube
+Comment[ru]=Видео по ссылке и YouTube
+Exec=/usr/local/bin/kino-youtube --link
+Icon=video-display
+Terminal=false
+Categories=AudioVideo;Video;

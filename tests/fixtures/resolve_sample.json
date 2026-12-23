@@ -1,0 +1,10 @@
+{
+ "responseContext": {
+  "serviceTrackingParams": []
+ },
+ "endpoint": {
+  "browseEndpoint": {
+   "browseId": "UCsampleResolve000000000"
+  }
+ }
+}

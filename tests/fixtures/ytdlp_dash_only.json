@@ -1,0 +1,39 @@
+{
+ "_note": "SYNTHETIC: DASH only (http_dash_segments), must be refused cleanly.",
+ "id": "dash-only",
+ "title": "DASH-only fixture",
+ "extractor": "fixture",
+ "extractor_key": "Fixture",
+ "webpage_url": "https://site.fixture.example/watch/dash-only",
+ "formats": [
+  {
+   "format_id": "dash-video-720p",
+   "ext": "mp4",
+   "protocol": "http_dash_segments",
+   "vcodec": "avc1.4d401f",
+   "acodec": "none",
+   "url": "https://media.fixture.example/dash-video-720p.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 30,
+   "tbr": 2000
+  },
+  {
+   "format_id": "dash-audio",
+   "ext": "m4a",
+   "protocol": "http_dash_segments",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/dash-audio.m4a",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "tbr": 128
+  }
+ ]
+}

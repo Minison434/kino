@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+"""kino-youtube: a light YouTube app (GTK3, no browser). Playback goes through kino.
+
+Tabs: Search, Subscriptions, History, Link. Network in background threads, UI through GLib.idle_add.
+"""
+import argparse
+import os
+import sys
+import threading
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+_REPO_LIB = os.path.normpath(os.path.join(_HERE, "..", "lib"))
+if os.path.isdir(_REPO_LIB):
+    sys.path.insert(0, _REPO_LIB)
+_INSTALLED_LIB = "/usr/local/lib/kino"
+if os.path.isdir(_INSTALLED_LIB):
+    sys.path.append(_INSTALLED_LIB)
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
+
+from kinolib import config as config_mod  # noqa: E402
+from kinolib.i18n import tr  # noqa: E402
+from kinolib import launch  # noqa: E402
+from kinolib import resolve  # noqa: E402
+from kinolib import ytapi  # noqa: E402
+
+THUMB_W, THUMB_H = 320, 180
+BANNER_SECS = 10
+COLUMNS = 3
+CSS = b"""
+button { min-height: 64px; font-size: 15pt; padding: 4px 16px; }
+entry { min-height: 56px; font-size: 14pt; }
+label.status { font-size: 13pt; }
+label.banner { font-size: 16pt; font-weight: bold; padding: 12px; }
+"""
+
+
+def kino_path():
+    """KINO_BIN, else /usr/local/bin/kino, else bin/kino from the repo."""
+    env = os.environ.get("KINO_BIN")
+    if env:
+        return env
+    if os.path.exists("/usr/local/bin/kino"):
+        return "/usr/local/bin/kino"
+    return os.path.join(_HERE, "kino")
+
+
+def _is_http(text):
+    return text.startswith("http://") or text.startswith("https://")
+
+
+def _warm():
+    """Warm up the resolving service (kino-resolve) in the background: the first video does not wait for the yt-dlp import."""
+    try:
+        resolve.warm(config_mod.load())
+    except Exception:
+        pass
+
+
+class App:
+    def __init__(self, link_mode=False):
+        threading.Thread(target=_warm, daemon=True).start()
+        self.quality = ytapi.load_quality()
+        self.tokens = {}
+        self.thumb_gen = 0
+        self.thumb_cache = {}
+        self.pool = ThreadPoolExecutor(max_workers=4)
+        self.busy_until = 0.0
+
+        self.win = Gtk.Window(title=tr("Light YouTube"))
+        self.win.set_default_size(1280, 800)
+        self.win.connect("destroy", lambda *_: Gtk.main_quit())
+        provider = Gtk.CssProvider()
+        provider.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        root.pack_start(self._topbar(), False, False, 0)
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        self.stack.add_named(self._search_page(), "search")
+        self.stack.add_named(self._subs_page(), "subs")
+        self.stack.add_named(self._hist_page(), "hist")
+        self.stack.add_named(self._link_page(), "link")
+        root.pack_start(self.stack, True, True, 0)
+        self.banner = Gtk.Label(label="")
+        self.banner.get_style_context().add_class("banner")
+        self.banner.set_no_show_all(True)
+        root.pack_start(self.banner, False, False, 0)
+        self.win.add(root)
+        self.win.fullscreen()
+        self.win.show_all()
+        self.banner.hide()
+        if link_mode:
+            self.show_tab("link")
+        else:
+            self.show_tab("search")
+
+    # ---------- common ----------
+
+    def _next_token(self, key):
+        self.tokens[key] = self.tokens.get(key, 0) + 1
+        return self.tokens[key]
+
+    def _bg(self, key, fn, done):
+        """fn in a thread; done(res, err) in the main thread, only if this is the last request for key."""
+        token = self._next_token(key)
+
+        def work():
+            res, err = None, None
+            try:
+                res = fn()
+            except Exception as e:  # the error text is shown on screen
+                err = e
+            GLib.idle_add(self._deliver, key, token, done, res, err)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _deliver(self, key, token, done, res, err):
+        if self.tokens.get(key) != token:
+            return False
+        done(res, err)
+        return False
+
+    @staticmethod
+    def _err_text(err):
+        return str(err) if isinstance(err, ytapi.YtError) else tr("Error: {e}").format(e=err)
+
+    def _button(self, text, handler, big=True):
+        b = Gtk.Button(label=text)
+        b.connect("clicked", handler)
+        if big:
+            b.set_size_request(-1, 64)
+        return b
+
+    def _status_label(self):
+        lbl = Gtk.Label(label="", xalign=0)
+        lbl.set_line_wrap(True)
+        lbl.get_style_context().add_class("status")
+        return lbl
+
+    def _topbar(self):
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, margin=6)
+        self.tab_buttons = {}
+        for name, text in (("search", tr("Search")), ("subs", tr("Subscriptions")), ("hist", tr("History")), ("link", tr("Link"))):
+            b = self._button(text, lambda _b, n=name: self.show_tab(n))
+            self.tab_buttons[name] = b
+            bar.pack_start(b, True, True, 0)
+        self.q_button = self._button(self._q_label(), self._toggle_quality)
+        bar.pack_start(self.q_button, False, False, 0)
+        bar.pack_start(self._button(tr("Close"), lambda _b: self.win.destroy()), False, False, 0)
+        return bar
+
+    def _q_label(self):
+        return f"{self.quality}p"
+
+    def _toggle_quality(self, _b):
+        self.quality = 720 if self.quality == 480 else 480
+        try:
+            ytapi.save_quality(self.quality)
+        except (OSError, ytapi.YtError):
+            pass
+        self.q_button.set_label(self._q_label())
+
+    def show_tab(self, name):
+        self.stack.set_visible_child_name(name)
+        if name == "subs":
+            self.refresh_channels()
+            if not self.subs_loaded:
+                self.load_feed()
+        elif name == "hist":
+            self.fill(self.hist_view, ytapi.load_history(), tr("History is empty"))
+        elif name == "link":
+            self._prefill_from_clipboard()
+
+    # ---------- card grid ----------
+
+    def _make_view(self):
+        sw = Gtk.ScrolledWindow()
+        sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sw.set_kinetic_scrolling(True)
+        grid = Gtk.Grid(column_spacing=12, row_spacing=12, column_homogeneous=True, margin=8)
+        sw.add(grid)
+        return {"sw": sw, "grid": grid, "status": self._status_label()}
+
+    def fill(self, view, videos, empty_text=None):
+        grid = view["grid"]
+        for child in grid.get_children():
+            grid.remove(child)
+        self.thumb_gen += 1
+        self.thumb_cache = {}
+        gen = self.thumb_gen
+        if empty_text is not None:
+            view["status"].set_text("" if videos else empty_text)
+        for i, v in enumerate(videos):
+            card, img = self._card(v, view["sw"])
+            grid.attach(card, i % COLUMNS, i // COLUMNS, 1, 1)
+            if v.get("thumb"):
+                self._load_thumb(gen, v["thumb"], img)
+        grid.show_all()
+        view["sw"].get_vadjustment().set_value(0)
+
+    def _card(self, v, sw):
+        ev = Gtk.EventBox()
+        ev.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON_RELEASE_MASK)
+        ev.set_size_request(THUMB_W + 8, -1)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        img = Gtk.Image()
+        img.set_size_request(THUMB_W, THUMB_H)
+        box.pack_start(img, False, False, 0)
+        title = Gtk.Label(label=v.get("title") or tr("(untitled)"), xalign=0)
+        title.set_line_wrap(True)
+        title.set_lines(2)
+        title.set_ellipsize(Pango.EllipsizeMode.END)
+        title.set_max_width_chars(36)
+        box.pack_start(title, False, False, 0)
+        meta_text = " · ".join(x for x in (v.get("channel", ""), v.get("duration", "")) if x)
+        meta = Gtk.Label(label=meta_text, xalign=0)
+        meta.set_ellipsize(Pango.EllipsizeMode.END)
+        box.pack_start(meta, False, False, 0)
+        ev.add(box)
+
+        press = {}
+        vadj = sw.get_vadjustment()
+
+        def on_press(_w, e):
+            press.update(x=e.x_root, y=e.y_root, v=vadj.get_value())
+            return False
+
+        def on_release(_w, e):
+            if "x" not in press:
+                return False
+            moved = (abs(e.x_root - press["x"]) > 12 or abs(e.y_root - press["y"]) > 12
+                     or abs(vadj.get_value() - press["v"]) > 1)
+            press.clear()
+            if not moved:
+                self.play(v)
+            return False
+
+        ev.connect("button-press-event", on_press)
+        ev.connect("button-release-event", on_release)
+        return ev, img
+
+    def _load_thumb(self, gen, url, img):
+        if url in self.thumb_cache:
+            img.set_from_pixbuf(self.thumb_cache[url])
+            return
+        self.pool.submit(self._fetch_thumb, gen, url, img)
+
+    def _fetch_thumb(self, gen, url, img):
+        if gen != self.thumb_gen:
+            return
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": ytapi.USER_AGENT})
+            with urllib.request.urlopen(req, timeout=ytapi.TIMEOUT) as r:
+                data = r.read()
+        except OSError:
+            return
+        GLib.idle_add(self._show_thumb, gen, url, data, img)
+
+    def _show_thumb(self, gen, url, data, img):
+        if gen != self.thumb_gen:
+            return False
+        try:
+            loader = GdkPixbuf.PixbufLoader()
+            loader.write(data)
+            loader.close()
+            pb = loader.get_pixbuf().scale_simple(THUMB_W, THUMB_H, GdkPixbuf.InterpType.BILINEAR)
+        except Exception:  # broken image: card without a preview
+            return False
+        self.thumb_cache[url] = pb
+        img.set_from_pixbuf(pb)
+        return False
+
+    # ---------- playback ----------
+
+    def play(self, video):
+        now = time.monotonic()
+        if now < self.busy_until:
+            return
+        v = dict(video)
+        url = v.get("url") or ytapi.WATCH_URL + v["id"]
+        v["url"] = url
+        title = v.get("title") or url
+        try:
+            vt_leave = config_mod.load().vt_leave
+        except config_mod.ConfigError as e:
+            self.busy_until = 0.0
+            self._show_banner(tr("Config error: {e}").format(e=e))
+            return
+        self.busy_until = now + BANNER_SECS
+        self._show_banner(tr("Opening…"))
+        GLib.timeout_add_seconds(BANNER_SECS, self._hide_banner)
+        argv = [kino_path(), "--key=" + url, "--title=" + title,
+                "--max-height=" + str(self.quality), "--", url]
+        threading.Thread(target=self._spawn, args=(argv, vt_leave, v), daemon=True).start()
+
+    def _spawn(self, argv, vt_leave, video):
+        try:
+            launch.spawn_detached(argv, vt_leave)
+        except OSError as e:
+            GLib.idle_add(self._show_banner, tr("Did not start: {e}").format(e=e))
+            return
+        try:
+            ytapi.add_history(video)
+        except (OSError, ytapi.YtError):
+            pass
+
+    def _show_banner(self, text):
+        self.banner.set_text(text)
+        self.banner.show()
+        return False
+
+    def _hide_banner(self):
+        if time.monotonic() >= self.busy_until:
+            self.banner.hide()
+        return False
+
+    # ---------- search ----------
+
+    def _search_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, margin=6)
+        self.search_entry = Gtk.Entry(placeholder_text=tr("What to find on YouTube"))
+        self.search_entry.set_hexpand(True)
+        self.search_entry.connect("activate", lambda *_: self.do_search())
+        row.pack_start(self.search_entry, True, True, 0)
+        row.pack_start(self._button(tr("Find"), lambda _b: self.do_search()), False, False, 0)
+        box.pack_start(row, False, False, 0)
+        self.search_view = self._make_view()
+        box.pack_start(self.search_view["status"], False, False, 0)
+        box.pack_start(self.search_view["sw"], True, True, 0)
+        return box
+
+    def do_search(self):
+        q = self.search_entry.get_text().strip()
+        if not q:
+            self.search_view["status"].set_text(tr("Type a query"))
+            return
+        self.fill(self.search_view, [])
+        self.search_view["status"].set_text(tr("Searching…"))
+
+        def done(res, err):
+            if err:
+                self.search_view["status"].set_text(self._err_text(err))
+                return
+            self.fill(self.search_view, res, tr("Nothing found"))
+
+        self._bg("search", lambda: ytapi.search(q), done)
+
+    # ---------- subscriptions ----------
+
+    def _subs_page(self):
+        self.subs_loaded = False
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, margin=6)
+        self.add_entry = Gtk.Entry(placeholder_text=tr("@handle, link or UC id of a channel"))
+        self.add_entry.set_hexpand(True)
+        self.add_entry.connect("activate", lambda *_: self.add_channel())
+        row.pack_start(self.add_entry, True, True, 0)
+        row.pack_start(self._button(tr("Add channel"), lambda _b: self.add_channel()), False, False, 0)
+        row.pack_start(self._button(tr("Update"), lambda _b: self.load_feed()), False, False, 0)
+        box.pack_start(row, False, False, 0)
+        self.chan_strip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin=6)
+        chan_sw = Gtk.ScrolledWindow()
+        chan_sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        chan_sw.set_kinetic_scrolling(True)
+        chan_sw.add(self.chan_strip)
+        box.pack_start(chan_sw, False, False, 0)
+        self.subs_view = self._make_view()
+        box.pack_start(self.subs_view["status"], False, False, 0)
+        box.pack_start(self.subs_view["sw"], True, True, 0)
+        return box
+
+    def refresh_channels(self):
+        for child in self.chan_strip.get_children():
+            self.chan_strip.remove(child)
+        chans = ytapi.load_channels()
+        if not chans:
+            self.chan_strip.pack_start(Gtk.Label(label=tr("No channels"), xalign=0), False, False, 0)
+        for c in chans:
+            chip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            chip.pack_start(Gtk.Label(label=c["name"]), False, False, 0)
+            chip.pack_start(self._button(tr("Remove"), lambda _b, cid=c["id"]: self.remove_channel(cid)),
+                            False, False, 0)
+            self.chan_strip.pack_start(chip, False, False, 0)
+        self.chan_strip.show_all()
+
+    def add_channel(self):
+        text = self.add_entry.get_text().strip()
+        if not text:
+            self.subs_view["status"].set_text(tr("Type an @handle, a link or a channel id"))
+            return
+        self.subs_view["status"].set_text(tr("Adding the channel…"))
+
+        def work():
+            cid = ytapi.resolve_channel(text)
+            name, _videos = ytapi.channel_feed_with_name(cid)
+            ytapi.add_channel(cid, name or cid)
+            return name or cid
+
+        def done(res, err):
+            if err:
+                self.subs_view["status"].set_text(self._err_text(err))
+                return
+            self.add_entry.set_text("")
+            self.refresh_channels()
+            self.subs_view["status"].set_text(tr("Channel added: {name}").format(name=res))
+            self.load_feed()
+
+        self._bg("subs_add", work, done)
+
+    def remove_channel(self, cid):
+        ytapi.remove_channel(cid)
+        self.refresh_channels()
+        self.load_feed()
+
+    def load_feed(self):
+        chans = ytapi.load_channels()
+        self.subs_loaded = True
+        ids = [c["id"] for c in chans]
+        if not ids:
+            self.fill(self.subs_view, [], tr("No channels. Add a channel above."))
+            return
+        self.subs_view["status"].set_text(tr("Loading the feed…"))
+        errors = []
+
+        def done(res, err):
+            if err:
+                self.subs_view["status"].set_text(self._err_text(err))
+                return
+            self.fill(self.subs_view, res, tr("No new videos"))
+            if errors:
+                self.subs_view["status"].set_text(tr("Channels not loaded: {n}").format(n=len(errors)))
+
+        self._bg("feed", lambda: ytapi.subscriptions_feed(ids, errors), done)
+
+    # ---------- history ----------
+
+    def _hist_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, margin=6)
+        lbl = Gtk.Label(label=tr("Watch history"), xalign=0)
+        row.pack_start(lbl, True, True, 0)
+        row.pack_start(self._button(tr("Clear"), lambda _b: self.clear_history()), False, False, 0)
+        box.pack_start(row, False, False, 0)
+        self.hist_view = self._make_view()
+        box.pack_start(self.hist_view["status"], False, False, 0)
+        box.pack_start(self.hist_view["sw"], True, True, 0)
+        return box
+
+    def clear_history(self):
+        try:
+            ytapi.clear_history()
+        except OSError as e:
+            self.hist_view["status"].set_text(tr("Not cleared: {e}").format(e=e))
+            return
+        self.fill(self.hist_view, [], tr("History is empty"))
+
+    # ---------- link ----------
+
+    def _link_page(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=16)
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.link_entry = Gtk.Entry(placeholder_text=tr("Link http(s)://…"))
+        self.link_entry.set_hexpand(True)
+        self.link_entry.connect("activate", lambda *_: self.play_link())
+        row.pack_start(self.link_entry, True, True, 0)
+        row.pack_start(self._button(tr("Paste"), lambda _b: self._paste()), False, False, 0)
+        box.pack_start(row, False, False, 0)
+        big = self._button(tr("Watch"), lambda _b: self.play_link(), big=False)
+        big.set_size_request(-1, 96)
+        box.pack_start(big, False, False, 0)
+        self.link_status = self._status_label()
+        box.pack_start(self.link_status, False, False, 0)
+        return box
+
+    def _prefill_from_clipboard(self):
+        def on_text(_cb, text, _data=None):
+            if text and _is_http(text.strip()):
+                self.link_entry.set_text(text.strip())
+
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).request_text(on_text)
+
+    def _paste(self):
+        def on_text(_cb, text, _data=None):
+            if text:
+                self.link_entry.set_text(text.strip())
+
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).request_text(on_text)
+
+    def play_link(self):
+        url = self.link_entry.get_text().strip()
+        if not _is_http(url):
+            self.link_status.set_text(tr("A link starting with http:// or https:// is required"))
+            return
+        self.link_status.set_text("")
+        self.play({"url": url, "title": url})
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="kino-youtube", description=tr("Light YouTube app"))
+    p.add_argument("--link", action="store_true", help=tr("open the Link tab at once"))
+    args = p.parse_args(argv)
+    if Gdk.Display.get_default() is None:
+        print(tr("kino-youtube: no display"), file=sys.stderr)
+        return 1
+    App(link_mode=args.link)
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

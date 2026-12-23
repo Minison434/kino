@@ -1,0 +1,137 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+# kino-vt: switch to VT 8 for the player and back. Run as root through sudo: enter | leave.
+# enter: remembers the active VT in $RUN/vt (if it is not 8) and switches to 8.
+# leave: if $RUN/vt exists, switches back to it and removes the file; else, if 8 is active, switches to 7.
+# play <mpv arguments>: starts the player as the SUDO_UID user on VT 8 (openvt -w), with their groups + video, audio.
+# MPV_PATH and MPV_LIBS below are set by install.sh (KINO_MPV, KINO_MPV_LIBS); the caller cannot change them.
+# play needs SUDO_UID/SUDO_GID (a number, not 0), otherwise code 2.
+# Variables KINO_VT_CHVT, KINO_VT_ACTIVE, KINO_VT_RUN, KINO_VT_OPENVT, KINO_VT_SETPRIV, KINO_VT_MPV
+# work only without SUDO_USER (for tests).
+set -u
+
+VT=8
+FALLBACK=7
+MPV_PATH=/usr/bin/mpv
+# LD_LIBRARY_PATH for the player; empty: not set
+MPV_LIBS=
+
+if [ -z "${SUDO_USER:-}" ]; then
+    CHVT=${KINO_VT_CHVT:-chvt}
+    ACTIVE_FILE=${KINO_VT_ACTIVE:-/sys/class/tty/tty0/active}
+    RUN=${KINO_VT_RUN:-/run/kino}
+    OPENVT=${KINO_VT_OPENVT:-openvt}
+    SETPRIV=${KINO_VT_SETPRIV:-setpriv}
+    MPV=${KINO_VT_MPV:-$MPV_PATH}
+else
+    PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+    # run as root: nothing else from the caller may steer the shell or the programs it starts
+    unset IFS ENV BASH_ENV CDPATH LD_PRELOAD LD_LIBRARY_PATH LD_AUDIT
+    CHVT=chvt
+    ACTIVE_FILE=/sys/class/tty/tty0/active
+    RUN=/run/kino
+    OPENVT=openvt
+    SETPRIV=setpriv
+    MPV=$MPV_PATH
+fi
+
+die() {
+    echo "kino-vt: $*" >&2
+    exit 1
+}
+
+die2() {
+    echo "kino-vt: $*" >&2
+    exit 2
+}
+
+# Number of the active VT from /sys (a line like tty7).
+active_vt() {
+    a=$(cat "$ACTIVE_FILE" 2>/dev/null) || die "cannot read $ACTIVE_FILE"
+    case "$a" in
+        tty[0-9]*) echo "${a#tty}" ;;
+        *) die "unexpected active VT: '$a'" ;;
+    esac
+}
+
+is_number() {
+    case "$1" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    return 0
+}
+
+cmd_enter() {
+    act=$(active_vt) || exit 1
+    if [ "$act" != "$VT" ]; then
+        mkdir -p "$RUN" || die "cannot create $RUN"
+        printf '%s\n' "$act" > "$RUN/vt" || die "cannot write $RUN/vt"
+    fi
+    "$CHVT" "$VT" || die "chvt $VT failed"
+    exit 0
+}
+
+cmd_leave() {
+    if [ -f "$RUN/vt" ]; then
+        target=$(cat "$RUN/vt" 2>/dev/null) || target=""
+        if is_number "$target"; then
+            "$CHVT" "$target" || die "chvt $target failed"
+            rm -f "$RUN/vt"
+            exit 0
+        fi
+        rm -f "$RUN/vt"
+    fi
+    act=$(active_vt) || exit 1
+    if [ "$act" = "$VT" ]; then
+        "$CHVT" "$FALLBACK" || die "chvt $FALLBACK failed"
+    fi
+    exit 0
+}
+
+cmd_play() {
+    case "${SUDO_UID:-}" in ''|*[!0-9]*) die2 "play: SUDO_UID required (run through sudo)" ;; esac
+    case "${SUDO_GID:-}" in ''|*[!0-9]*) die2 "play: SUDO_GID required (run through sudo)" ;; esac
+    [ "$SUDO_UID" != 0 ] || die2 "play: not for root"
+    pw=$(getent passwd "$SUDO_UID") || die2 "play: no user $SUDO_UID"
+    name=$(echo "$pw" | cut -d: -f1)
+    home=$(echo "$pw" | cut -d: -f6)
+    [ -n "$name" ] && [ -n "$home" ] || die2 "play: empty name or HOME"
+    groups=$(id -G "$name" | tr ' ' ',') || die2 "play: id -G $name"
+    for g in video audio; do
+        gid=$(getent group "$g" | cut -d: -f3)
+        [ -n "$gid" ] && groups="$groups,$gid"
+    done
+    # openvt -w returns non-zero even when mpv exits normally (seen: "Couldn't deallocate console 8").
+    # mpv's code goes to a root-owned rcfile inside $RUN; openvt and its status are not what matters.
+    mkdir -p "$RUN" || die "cannot create $RUN"
+    rcfile=$(mktemp "$RUN/rc.XXXXXX") || die "cannot create rcfile in $RUN"
+    # the player command with its environment, for /usr/bin/env
+    set -- XDG_RUNTIME_DIR=/run/user/$SUDO_UID HOME="$home" "$MPV" "$@"
+    if [ -n "$MPV_LIBS" ]; then
+        set -- LD_LIBRARY_PATH="$MPV_LIBS" "$@"
+    fi
+    "$OPENVT" -c "$VT" -f -s -w -- /bin/sh -c 'f=$1; shift; "$@"; echo $? >"$f"' sh "$rcfile" \
+        "$SETPRIV" --reuid="$SUDO_UID" --regid="$SUDO_GID" --groups="$groups" \
+        -- /usr/bin/env "$@"
+    st=$?
+    rc=$(cat "$rcfile" 2>/dev/null) || rc=""
+    rm -f "$rcfile"
+    if is_number "$rc"; then
+        exit "$rc"
+    fi
+    if [ "$st" -ne 0 ]; then
+        exit "$st"
+    fi
+    exit 1
+}
+
+case "${1:-}" in
+    enter) cmd_enter ;;
+    leave) cmd_leave ;;
+    play) shift; cmd_play "$@" ;;
+    *)
+        echo "usage: kino-vt enter|leave|play <mpv arguments>" >&2
+        exit 2
+        ;;
+esac

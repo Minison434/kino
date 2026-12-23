@@ -1,0 +1,58 @@
+{
+ "_note": "SYNTHETIC: video only in 720p60 (H.264) and 480p30 (H.264); AAC audio.",
+ "id": "fps60-only-720",
+ "title": "720p60-only fixture",
+ "extractor": "fixture",
+ "extractor_key": "Fixture",
+ "webpage_url": "https://site.fixture.example/watch/fps60-only-720",
+ "formats": [
+  {
+   "format_id": "135",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.4d401e",
+   "acodec": "none",
+   "url": "https://media.fixture.example/135.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 480,
+   "width": 854,
+   "fps": 30,
+   "tbr": 1100
+  },
+  {
+   "format_id": "136",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.4d401f",
+   "acodec": "none",
+   "url": "https://media.fixture.example/136.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 60,
+   "tbr": 2600
+  },
+  {
+   "format_id": "140",
+   "ext": "m4a",
+   "protocol": "https",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/140.m4a",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": null,
+   "width": null,
+   "fps": null,
+   "tbr": 128
+  }
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "_note": "SYNTHETIC: empty codecs (mp4 H.264, mp4 MPEG-4 Part 2, AVI), in the shape of a public video archive.",
+ "id": "archive-like",
+ "title": "Sample home video collection",
+ "extractor": "fixture",
+ "extractor_key": "Fixture",
+ "webpage_url": "https://site.fixture.example/watch/archive-like",
+ "formats": [
+  {
+   "format_id": "0",
+   "format": "h.264 derivative",
+   "ext": "mp4",
+   "protocol": "https",
+   "width": 854,
+   "height": 480,
+   "filesize": 1674000000,
+   "tbr": null,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   },
+   "url": "https://media.fixture.example/archive/0.mp4"
+  },
+  {
+   "format_id": "1",
+   "format": "MPEG4",
+   "ext": "mp4",
+   "protocol": "https",
+   "width": 1280,
+   "height": 720,
+   "filesize": 6918000000,
+   "tbr": null,
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   },
+   "url": "https://media.fixture.example/archive/1.mp4"
+  },
+  {
+   "format_id": "synthetic-avi",
+   "ext": "avi",
+   "protocol": "https",
+   "height": 720,
+   "width": 1280,
+   "format": "MPEG4",
+   "filesize": 9000000000,
+   "url": "https://media.fixture.example/archive/synthetic.avi",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-us,en;q=0.5",
+    "Sec-Fetch-Mode": "navigate"
+   }
+  }
+ ]
+}

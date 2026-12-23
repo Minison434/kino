@@ -1,0 +1,95 @@
+{
+  "extDescription": {
+    "message": "Open a video from the page in the kino player"
+  },
+  "playFile": {
+    "message": "Play"
+  },
+  "kindFile": {
+    "message": "File"
+  },
+  "errNotYoutube": {
+    "message": "This is not a YouTube video page"
+  },
+  "errNotFound": {
+    "message": "The video is not on the page any more, reload the page"
+  },
+  "errGone": {
+    "message": "The stream is no longer on the page, reload the page"
+  },
+  "errDrm": {
+    "message": "The site is protected (DRM), it will not play"
+  },
+  "errNoH264": {
+    "message": "No H.264, it will not play"
+  },
+  "errCookies": {
+    "message": "Could not read the cookies of the page"
+  },
+  "errEmptyReply": {
+    "message": "empty reply from the host"
+  },
+  "errNoHost": {
+    "message": "kino is not installed (host $HOST$): $REASON$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "errBadMessage": {
+    "message": "bad message"
+  },
+  "errNoTab": {
+    "message": "no tab"
+  },
+  "errUnknownCommand": {
+    "message": "unknown command"
+  },
+  "toPlayer": {
+    "message": "To player"
+  },
+  "sending": {
+    "message": "Sending to kino…"
+  },
+  "sent": {
+    "message": "Sent to kino"
+  },
+  "errPrefix": {
+    "message": "Error: $TEXT$",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoReply": {
+    "message": "no reply"
+  },
+  "ytInFrame": {
+    "message": "YouTube in a frame: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "ytFromPage": {
+    "message": "YouTube video of this page"
+  },
+  "startVideoFirst": {
+    "message": "Start the video on the page, then tap again"
+  },
+  "openViaYtdlp": {
+    "message": "Open the page address through yt-dlp"
+  },
+  "searching": {
+    "message": "Looking for video…"
+  },
+  "videoNotFound": {
+    "message": "No video found on the page"
+  }
+}

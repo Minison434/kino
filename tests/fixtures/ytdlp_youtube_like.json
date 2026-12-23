@@ -1,0 +1,177 @@
+{
+ "_note": "SYNTHETIC: separate video and audio formats over https and DASH.",
+ "id": "yt-like",
+ "title": "YouTube-like fixture",
+ "extractor": "fixture",
+ "extractor_key": "Fixture",
+ "webpage_url": "https://site.fixture.example/watch/yt-like",
+ "formats": [
+  {
+   "format_id": "136d",
+   "ext": "mp4",
+   "protocol": "http_dash_segments",
+   "vcodec": "avc1.4d401f",
+   "acodec": "none",
+   "url": "https://media.fixture.example/136d.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 30,
+   "tbr": 2500
+  },
+  {
+   "format_id": "136",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.4d401f",
+   "acodec": "none",
+   "url": "https://media.fixture.example/136.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 30,
+   "tbr": 2400
+  },
+  {
+   "format_id": "137d",
+   "ext": "mp4",
+   "protocol": "http_dash_segments",
+   "vcodec": "avc1.640028",
+   "acodec": "none",
+   "url": "https://media.fixture.example/137d.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 1080,
+   "width": 1920,
+   "fps": 30,
+   "tbr": 4500
+  },
+  {
+   "format_id": "137",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.640028",
+   "acodec": "none",
+   "url": "https://media.fixture.example/137.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 1080,
+   "width": 1920,
+   "fps": 30,
+   "tbr": 4400
+  },
+  {
+   "format_id": "299",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.640028",
+   "acodec": "none",
+   "url": "https://media.fixture.example/299.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 1080,
+   "width": 1920,
+   "fps": 60,
+   "tbr": 5000
+  },
+  {
+   "format_id": "247",
+   "ext": "webm",
+   "protocol": "https",
+   "vcodec": "vp09.00.40.08",
+   "acodec": "none",
+   "url": "https://media.fixture.example/247.webm",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 30,
+   "tbr": 1400
+  },
+  {
+   "format_id": "140d",
+   "ext": "m4a",
+   "protocol": "http_dash_segments",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/140d.m4a",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "tbr": 130
+  },
+  {
+   "format_id": "140",
+   "ext": "m4a",
+   "protocol": "https",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/140.m4a",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "tbr": 128
+  },
+  {
+   "format_id": "251",
+   "ext": "webm",
+   "protocol": "https",
+   "vcodec": "none",
+   "acodec": "opus",
+   "url": "https://media.fixture.example/251.webm",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "tbr": 130
+  },
+  {
+   "format_id": "18",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.42001E",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/18.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 360,
+   "width": 640,
+   "fps": 30,
+   "tbr": 500
+  },
+  {
+   "format_id": "22",
+   "ext": "mp4",
+   "protocol": "https",
+   "vcodec": "avc1.64001F",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/22.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 30,
+   "tbr": 1800
+  }
+ ]
+}

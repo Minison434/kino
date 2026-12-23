@@ -1,0 +1,95 @@
+{
+  "extDescription": {
+    "message": "Открыть видео со страницы в плеере kino"
+  },
+  "playFile": {
+    "message": "Смотреть"
+  },
+  "kindFile": {
+    "message": "Файл"
+  },
+  "errNotYoutube": {
+    "message": "Это не страница YouTube-видео"
+  },
+  "errNotFound": {
+    "message": "Видео не найдено на странице, обновите страницу"
+  },
+  "errGone": {
+    "message": "Поток уже не на странице, обновите страницу"
+  },
+  "errDrm": {
+    "message": "Сайт защищён (DRM), здесь не сыграет"
+  },
+  "errNoH264": {
+    "message": "Нет H.264, не сыграет"
+  },
+  "errCookies": {
+    "message": "Не удалось прочитать cookies страницы"
+  },
+  "errEmptyReply": {
+    "message": "пустой ответ хоста"
+  },
+  "errNoHost": {
+    "message": "kino не установлен (хост $HOST$): $REASON$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      }
+    }
+  },
+  "errBadMessage": {
+    "message": "плохое сообщение"
+  },
+  "errNoTab": {
+    "message": "нет вкладки"
+  },
+  "errUnknownCommand": {
+    "message": "неизвестная команда"
+  },
+  "toPlayer": {
+    "message": "В плеер"
+  },
+  "sending": {
+    "message": "Отправляю в kino…"
+  },
+  "sent": {
+    "message": "Отправлено в kino"
+  },
+  "errPrefix": {
+    "message": "Ошибка: $TEXT$",
+    "placeholders": {
+      "text": {
+        "content": "$1"
+      }
+    }
+  },
+  "errNoReply": {
+    "message": "нет ответа"
+  },
+  "ytInFrame": {
+    "message": "YouTube во фрейме: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "ytFromPage": {
+    "message": "YouTube-видео со страницы"
+  },
+  "startVideoFirst": {
+    "message": "Запустите видео на странице, потом нажмите снова"
+  },
+  "openViaYtdlp": {
+    "message": "Открыть адрес страницы через yt-dlp"
+  },
+  "searching": {
+    "message": "Ищу видео…"
+  },
+  "videoNotFound": {
+    "message": "Видео на странице не найдено"
+  }
+}

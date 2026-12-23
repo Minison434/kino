@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+"""kino_host: native messaging host for the Firefox extension (kino@minison434.github.io).
+
+Protocol: stdin/stdout frames = 4 bytes of length (native endian) + UTF-8 JSON, at most 1 MB.
+Nothing but reply frames goes to stdout. Diagnostics go to stderr.
+"""
+import json
+import os
+import re
+import struct
+import sys
+import tempfile
+import time
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+_REPO_LIB = os.path.normpath(os.path.join(_HERE, "..", "lib"))
+if os.path.isdir(_REPO_LIB):
+    sys.path.insert(0, _REPO_LIB)
+_INSTALLED_LIB = "/usr/local/lib/kino"
+if os.path.isdir(_INSTALLED_LIB):
+    sys.path.append(_INSTALLED_LIB)
+
+from urllib.parse import urlsplit  # noqa: E402
+
+from kinolib import config as config_mod  # noqa: E402
+from kinolib.i18n import tr  # noqa: E402
+from kinolib.launch import spawn_detached  # noqa: E402
+
+MAX_FRAME = 1024 * 1024
+MAX_HEIGHTS = (360, 480, 720)
+COOKIE_PREFIX = "kino-cookies-"
+COOKIE_MAX_AGE = 24 * 3600
+INSTALLED_BIN = "/usr/local/bin/kino"
+REPO_BIN = os.path.normpath(os.path.join(_HERE, "..", "bin", "kino"))
+CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
+_OVERSIZE = object()
+
+
+class RequestError(Exception):
+    pass
+
+
+def _read_exact(stream, n):
+    data = b""
+    while len(data) < n:
+        chunk = stream.read(n - len(data))
+        if not chunk:
+            return None
+        data += chunk
+    return data
+
+
+def _discard(stream, n):
+    left = n
+    while left > 0:
+        chunk = stream.read(min(left, 65536))
+        if not chunk:
+            return False
+        left -= len(chunk)
+    return True
+
+
+def read_frame(stream):
+    """Frame as bytes, _OVERSIZE (frame too large, body skipped) or None on EOF."""
+    hdr = _read_exact(stream, 4)
+    if hdr is None:
+        return None
+    (n,) = struct.unpack("=I", hdr)
+    if n > MAX_FRAME:
+        if not _discard(stream, n):
+            return None
+        return _OVERSIZE
+    body = _read_exact(stream, n)
+    if body is None:
+        return None
+    return body
+
+
+def write_frame(stream, obj):
+    data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    stream.write(struct.pack("=I", len(data)) + data)
+    stream.flush()
+
+
+def err(msg):
+    return {"ok": False, "error": msg}
+
+
+def cookie_dir():
+    rd = os.environ.get("XDG_RUNTIME_DIR")
+    if rd and os.path.isdir(rd):
+        return rd
+    return tempfile.gettempdir()
+
+
+def cleanup_cookies(directory, now=None):
+    now = time.time() if now is None else now
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if not name.startswith(COOKIE_PREFIX):
+            continue
+        p = os.path.join(directory, name)
+        try:
+            if os.path.isfile(p) and now - os.path.getmtime(p) > COOKIE_MAX_AGE:
+                os.unlink(p)
+        except OSError:
+            pass
+
+
+def _clean_str(req, key, sanitize=False):
+    """None if the field is missing or empty; an error if not a string or it has control characters."""
+    v = req.get(key)
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise RequestError(tr("{key}: a string is expected").format(key=key))
+    if sanitize:
+        v = CONTROL_RE.sub(" ", v).strip()
+    elif CONTROL_RE.search(v):
+        raise RequestError(tr("{key}: control characters are not allowed").format(key=key))
+    return v or None
+
+
+def valid_url(url):
+    if not isinstance(url, str) or not url or url.startswith("-"):
+        return False
+    if CONTROL_RE.search(url):
+        return False
+    parts = urlsplit(url)
+    return parts.scheme in ("http", "https") and bool(parts.netloc)
+
+
+def cookie_lines(cookies):
+    lines = ["# Netscape HTTP Cookie File", ""]
+    for c in cookies:
+        if not isinstance(c, dict):
+            continue
+        domain = c.get("domain")
+        name = c.get("name")
+        if not isinstance(domain, str) or not domain or not isinstance(name, str) or not name:
+            continue
+        path = c.get("path") or "/"
+        value = c.get("value")
+        value = "" if value is None else str(value)
+        include = "FALSE" if c.get("hostOnly") else "TRUE"
+        secure = "TRUE" if c.get("secure") else "FALSE"
+        exp = c.get("expirationDate")
+        expiry = str(int(exp)) if isinstance(exp, (int, float)) and not isinstance(exp, bool) else "0"
+        fields = [str(domain), include, str(path), secure, expiry, name, value]
+        if any("\t" in f or "\n" in f or "\r" in f for f in fields):
+            continue
+        prefix = "#HttpOnly_" if c.get("httpOnly") else ""
+        lines.append(prefix + "\t".join(fields))
+    return lines
+
+
+def write_cookie_file(cookies):
+    directory = cookie_dir()
+    fd, path = tempfile.mkstemp(prefix=COOKIE_PREFIX, suffix=".txt", dir=directory)
+    try:
+        os.chmod(path, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("\n".join(cookie_lines(cookies)) + "\n")
+    except BaseException:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def kino_bin():
+    env = os.environ.get("KINO_BIN")
+    if env:
+        return env
+    if os.path.exists(INSTALLED_BIN):
+        return INSTALLED_BIN
+    return REPO_BIN
+
+
+def play(req):
+    url = req.get("url")
+    if not valid_url(url):
+        raise RequestError(tr("bad address: an http(s) link is required"))
+    audio = req.get("audio_url")
+    if audio is not None and not valid_url(audio):
+        raise RequestError(tr("bad audio address: an http(s) link is required"))
+    referer = _clean_str(req, "referer")
+    ua = _clean_str(req, "ua")
+    key = _clean_str(req, "key")
+    title = _clean_str(req, "title", sanitize=True)
+    mh = req.get("max_height")
+    max_height = mh if isinstance(mh, int) and not isinstance(mh, bool) and mh in MAX_HEIGHTS else None
+    cookies_path = None
+    if req.get("cookies") is not None:
+        if not isinstance(req["cookies"], list):
+            raise RequestError(tr("cookies: a list is expected"))
+        cookies_path = write_cookie_file(req["cookies"])
+    try:
+        try:
+            leave = config_mod.load().vt_leave
+        except config_mod.ConfigError as e:
+            raise RequestError(tr("Config error: {e}").format(e=e))
+        argv = [kino_bin()]
+        if referer:
+            argv.append("--referer=" + referer)
+        if ua:
+            argv.append("--ua=" + ua)
+        if title:
+            argv.append("--title=" + title)
+        if key:
+            argv.append("--key=" + key)
+        if max_height:
+            argv.append("--max-height=" + str(max_height))
+        if cookies_path:
+            argv += ["--cookies=" + cookies_path, "--rm-cookies"]
+        if audio is not None:
+            argv.append("--audio-url=" + audio)
+        argv += ["--", url]
+        try:
+            spawn_detached(argv, leave)
+        except OSError as e:
+            raise RequestError(tr("could not start kino: {e}").format(e=e))
+    except BaseException:
+        if cookies_path:
+            try:
+                os.unlink(cookies_path)
+            except OSError:
+                pass
+        raise
+    return {"ok": True}
+
+
+def handle(req):
+    if not isinstance(req, dict):
+        return err(tr("the request must be a JSON object"))
+    cmd = req.get("cmd")
+    if cmd == "ping":
+        return {"ok": True}
+    if cmd == "play":
+        return play(req)
+    return err(tr("unknown command: {cmd}").format(cmd=repr(cmd)))
+
+
+def serve(inp, out):
+    while True:
+        frame = read_frame(inp)
+        if frame is None:
+            return
+        if frame is _OVERSIZE:
+            write_frame(out, err(tr("request is larger than 1 MB")))
+            continue
+        try:
+            req = json.loads(frame.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            write_frame(out, err(tr("bad JSON")))
+            continue
+        try:
+            reply = handle(req)
+        except RequestError as e:
+            reply = err(str(e))
+        except Exception as e:  # diagnostics to stderr, the protocol stays intact
+            print(f"kino_host: {e!r}", file=sys.stderr)
+            reply = err(tr("internal host error"))
+        write_frame(out, reply)
+
+
+def main():
+    cleanup_cookies(cookie_dir())
+    serve(sys.stdin.buffer, sys.stdout.buffer)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

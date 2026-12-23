@@ -1,0 +1,71 @@
+{
+ "_note": "SYNTHETIC: HLS video without sound plus a separate audio track.",
+ "id": "vimeo-like",
+ "title": "Vimeo-like fixture",
+ "extractor": "fixture",
+ "extractor_key": "Fixture",
+ "webpage_url": "https://site.fixture.example/watch/vimeo-like",
+ "formats": [
+  {
+   "format_id": "hls-1080p",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.640028",
+   "acodec": "none",
+   "url": "https://media.fixture.example/hls-1080p.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 1080,
+   "width": 1920,
+   "fps": 25,
+   "tbr": 4000
+  },
+  {
+   "format_id": "hls-720p",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.64001f",
+   "acodec": "none",
+   "url": "https://media.fixture.example/hls-720p.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 720,
+   "width": 1280,
+   "fps": 25,
+   "tbr": 2000
+  },
+  {
+   "format_id": "hls-audio-128k",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "none",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/hls-audio-128k.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "tbr": 128
+  },
+  {
+   "format_id": "hls-muxed-360p",
+   "ext": "mp4",
+   "protocol": "m3u8_native",
+   "vcodec": "avc1.42001e",
+   "acodec": "mp4a.40.2",
+   "url": "https://media.fixture.example/hls-muxed-360p.mp4",
+   "http_headers": {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+    "Referer": "https://site.fixture.example/"
+   },
+   "height": 360,
+   "width": 640,
+   "fps": 25,
+   "tbr": 800
+  }
+ ]
+}

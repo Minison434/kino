@@ -1,0 +1,11 @@
+#EXTM3U
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aac",NAME="Français",LANGUAGE="fr",AUTOSELECT=YES,URI="https://cdn.example.multi/a/fr/index.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio-aac",NAME="Deutsch",LANGUAGE="de",DEFAULT=YES,AUTOSELECT=YES,URI="https://cdn.example.multi/a/de/index.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360,CODECS="hvc1.1.6.L90.90,mp4a.40.2",AUDIO="audio-aac"
+hevc/360/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2",AUDIO="audio-aac"
+avc/360/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1700000,RESOLUTION=1280x720,CODECS="avc1.640028,mp4a.40.2",AUDIO="audio-aac"
+avc/720/index.m3u8

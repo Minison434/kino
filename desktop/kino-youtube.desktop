@@ -1,0 +1,12 @@
+[Desktop Entry]
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+Type=Application
+Name=Light YouTube
+Name[ru]=YouTube лёгкий
+Comment=YouTube search, subscriptions and history
+Comment[ru]=Поиск, подписки и история YouTube
+Exec=/usr/local/bin/kino-youtube
+Icon=multimedia-video-player
+Terminal=false
+Categories=AudioVideo;Video;

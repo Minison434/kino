@@ -1,0 +1,19 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Minison434
+"""kino: entry point. The repo library ../lib comes first, the installed /usr/local/lib/kino is the fallback."""
+import os
+import sys
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+_REPO_LIB = os.path.normpath(os.path.join(_HERE, "..", "lib"))
+if os.path.isdir(_REPO_LIB):
+    sys.path.insert(0, _REPO_LIB)
+_INSTALLED_LIB = "/usr/local/lib/kino"
+if os.path.isdir(_INSTALLED_LIB):
+    sys.path.append(_INSTALLED_LIB)
+
+from kinolib.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())
